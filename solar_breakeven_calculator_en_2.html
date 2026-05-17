@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar Investment Breakeven Calculator — SolarEdge</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --solar: #F4A01C; --solar-light: #FEF3DC;
+    --green: #1A9E6A; --green-light: #E6F7F1;
+    --red: #E24B4A; --red-light: #FDEAEA;
+    --blue: #2563EB;
+    --bg: #F8F9FA; --card: #FFFFFF;
+    --text: #1A1A2E; --muted: #6B7280; --border: #E5E7EB; --radius: 16px;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 780px; margin: 0 auto; }
+  .header { text-align: center; margin-bottom: 2rem; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; background: var(--text); color: #fff; padding: 8px 20px; border-radius: 100px; font-size: 13px; font-weight: 500; letter-spacing: 0.5px; margin-bottom: 1.5rem; }
+  .logo-dot { width: 8px; height: 8px; background: var(--solar); border-radius: 50%; }
+  h1 { font-size: 2rem; font-weight: 700; line-height: 1.2; margin-bottom: 0.5rem; }
+  .subtitle { color: var(--muted); font-size: 0.95rem; font-weight: 300; }
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 1.5rem; margin-bottom: 1.25rem; }
+  .card-title { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1.25rem; }
+  .currency-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .currency-label { font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .currency-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .currency-pill { padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 500; border: 1.5px solid var(--border); background: white; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .currency-pill:hover { border-color: var(--solar); color: var(--solar); }
+  .currency-pill.active { background: var(--solar); border-color: var(--solar); color: white; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.25rem; }
+  .metric { background: var(--bg); border-radius: 12px; padding: 1rem; text-align: center; }
+  .metric-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .metric-value { font-size: 1.5rem; font-weight: 700; color: var(--text); line-height: 1; }
+  .metric-value.green { color: var(--green); }
+  .metric-value.red { color: var(--red); }
+  .metric-value.amber { color: #D97706; }
+  .slider-section { margin-bottom: 1.5rem; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .slider-label { font-size: 14px; font-weight: 500; }
+  .slider-value { font-size: 14px; font-weight: 700; color: var(--solar); background: var(--solar-light); padding: 4px 12px; border-radius: 100px; }
+  input[type=range] { width: 100%; -webkit-appearance: none; height: 6px; border-radius: 3px; background: var(--border); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--solar); cursor: pointer; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+  .slider-hints { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .params-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+  .param-item { background: var(--bg); border-radius: 10px; padding: 0.8rem; }
+  .param-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .param-input { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; font-family: 'Inter', sans-serif; color: var(--text); background: white; outline: none; }
+  .param-input:focus { border-color: var(--solar); }
+  .chart-wrapper { position: relative; width: 100%; height: 300px; margin-bottom: 1rem; }
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 1rem; font-size: 12px; color: var(--muted); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+  .verdict { border-radius: 12px; padding: 1rem 1.25rem; display: flex; align-items: flex-start; gap: 12px; margin-top: 1rem; }
+  .verdict.good { background: var(--green-light); }
+  .verdict.ok { background: #FFFBEB; }
+  .verdict.bad { background: var(--red-light); }
+  .verdict-icon { font-size: 1.5rem; line-height: 1; margin-top: 2px; }
+  .verdict-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+  .verdict.good .verdict-title { color: var(--green); }
+  .verdict.ok .verdict-title { color: #D97706; }
+  .verdict.bad .verdict-title { color: var(--red); }
+  .verdict-text { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 1rem; line-height: 1.6; }
+  .footer { text-align: center; margin-top: 2rem; font-size: 12px; color: var(--muted); padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .footer strong { color: var(--text); }
+  @media print { body { background: white; padding: 1rem; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="logo"><div class="logo-dot"></div>SolarEdge · Investment Calculator</div>
+    <h1>When Does Solar Pay Off?</h1>
+    <p class="subtitle">Adjust the slider to your monthly electricity bill and see exactly when the investment breaks even</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Parameters</div>
+
+    <div class="currency-row">
+      <span class="currency-label">Currency:</span>
+      <div class="currency-pills" id="currency-pills">
+        <button class="currency-pill active" data-symbol="$" data-system="7000" data-min="50" data-max="600" data-default="150" data-step="10" data-low="$50 — single" data-mid="$150 — family" data-high="$600 — business">$ USD</button>
+        <button class="currency-pill" data-symbol="€" data-system="6500" data-min="30" data-max="400" data-default="120" data-step="10" data-low="€30 — single" data-mid="€120 — family" data-high="€400 — business">€ EUR</button>
+        <button class="currency-pill" data-symbol="₪" data-system="25000" data-min="100" data-max="2000" data-default="500" data-step="50" data-low="₪100 — single" data-mid="₪500 — family" data-high="₪2,000 — business">₪ ILS</button>
+      </div>
+    </div>
+
+    <div class="slider-section">
+      <div class="slider-header">
+        <span class="slider-label">Monthly Electricity Bill</span>
+        <span class="slider-value" id="bill-badge">$150 / month</span>
+      </div>
+      <input type="range" min="50" max="600" step="10" value="150" id="bill-slider">
+      <div class="slider-hints" id="slider-hints">
+        <span>$50 — single</span>
+        <span>$150 — family</span>
+        <span>$600 — business</span>
+      </div>
+    </div>
+
+    <div class="params-grid">
+      <div class="param-item">
+        <div class="param-label" id="cost-label">System Cost ($)</div>
+        <input type="number" class="param-input" id="system-cost" value="7000" step="500">
+      </div>
+      <div class="param-item">
+        <div class="param-label">Bill Savings %</div>
+        <input type="number" class="param-input" id="savings-pct" value="80" min="10" max="100">
+      </div>
+      <div class="param-item">
+        <div class="param-label">Annual Price Increase %</div>
+        <input type="number" class="param-input" id="annual-increase" value="3" min="0" max="10">
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Annual Savings</div><div class="metric-value green" id="annual-saving">$1,440</div></div>
+      <div class="metric"><div class="metric-label">Breakeven Point</div><div class="metric-value" id="payback-years">5 years</div></div>
+      <div class="metric"><div class="metric-label">20-Year Savings</div><div class="metric-value green" id="total-saving">$36K</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Cumulative Cost Over Time</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#E24B4A;"></div><span>Without solar</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2563EB;"></div><span>With solar system</span></div>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="breakChart" role="img" aria-label="Line chart showing cumulative cost with and without solar over 20 years">Cumulative cost chart.</canvas>
+    </div>
+    <div id="verdict-box" class="verdict good">
+      <div class="verdict-icon">✓</div>
+      <div>
+        <div class="verdict-title" id="verdict-title">Highly Recommended</div>
+        <div class="verdict-text" id="verdict-text">Breakeven reached quickly. The investment pays for itself in a very reasonable timeframe.</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">* Calculations are based on average assumptions for illustration purposes only.<br>System cost, savings %, and price increases vary by roof, location, and market.</p>
+
+  <div class="footer">Prepared by <strong>Dana Saban</strong> · Sales Data Analyst Application · <strong>SolarEdge Technologies</strong> · 2026</div>
+
+</div>
+<script>
+let chart;
+let sym = '$';
+
+function fmt(n) {
+  if (Math.abs(n) >= 1000000) return sym + (n/1000000).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1000) return sym + Math.round(n/1000) + 'K';
+  return sym + Math.round(n).toLocaleString();
+}
+
+function calcAll() {
+  const monthly = parseInt(document.getElementById('bill-slider').value);
+  const systemCost = parseFloat(document.getElementById('system-cost').value) || 7000;
+  const savingsPct = parseFloat(document.getElementById('savings-pct').value) / 100 || 0.8;
+  const annualInc = parseFloat(document.getElementById('annual-increase').value) / 100 || 0.03;
+  const YEARS = 20;
+  const labels = [], noBill = [], withSolar = [];
+  let cumNo = 0, cumSolar = systemCost, bill = monthly, paybackYear = null;
+
+  for (let y = 0; y <= YEARS; y++) {
+    labels.push('Year ' + y);
+    noBill.push(Math.round(cumNo));
+    withSolar.push(Math.round(cumSolar));
+    if (y < YEARS) {
+      cumNo += bill * 12;
+      cumSolar += bill * 12 * (1 - savingsPct);
+      bill *= (1 + annualInc);
+      if (paybackYear === null && cumSolar <= cumNo) paybackYear = y + 1;
+    }
+  }
+
+  const totalSaving = cumNo - cumSolar;
+  const annualSaving = Math.round(monthly * 12 * savingsPct);
+
+  document.getElementById('bill-badge').textContent = sym + monthly.toLocaleString() + ' / month';
+  document.getElementById('annual-saving').textContent = fmt(annualSaving);
+  document.getElementById('total-saving').textContent = fmt(Math.max(0, totalSaving));
+
+  const pbEl = document.getElementById('payback-years');
+  const vBox = document.getElementById('verdict-box');
+  const vTitle = document.getElementById('verdict-title');
+  const vText = document.getElementById('verdict-text');
+
+  if (paybackYear && paybackYear <= 7) {
+    pbEl.textContent = paybackYear + ' years'; pbEl.className = 'metric-value green';
+    vBox.className = 'verdict good'; vTitle.textContent = 'Highly Recommended';
+    vText.textContent = 'Breakeven in ' + paybackYear + ' years. Over 20 years, you save ' + fmt(totalSaving) + ' vs. no solar.';
+  } else if (paybackYear && paybackYear <= 12) {
+    pbEl.textContent = paybackYear + ' years'; pbEl.className = 'metric-value amber';
+    vBox.className = 'verdict ok'; vTitle.textContent = 'Worth It — With Patience';
+    vText.textContent = 'Breakeven after ' + paybackYear + ' years. Still worthwhile long-term, especially if electricity prices keep rising.';
+  } else {
+    pbEl.textContent = (paybackYear ? paybackYear : '>20') + ' years'; pbEl.className = 'metric-value red';
+    vBox.className = 'verdict bad'; vTitle.textContent = 'Less Compelling';
+    vText.textContent = 'With low consumption, the investment takes a long time to recover. Check if local incentives change the picture.';
+  }
+
+  const s = sym;
+  const tickCb = v => Math.abs(v) >= 1000 ? s + (v/1000).toFixed(0) + 'K' : s + v;
+  const tooltipCb = ctx => ctx.dataset.label + ': ' + s + ctx.raw.toLocaleString();
+
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = noBill;
+    chart.data.datasets[1].data = withSolar;
+    chart.options.plugins.tooltip.callbacks.label = tooltipCb;
+    chart.options.scales.y.ticks.callback = tickCb;
+    chart.update();
+  } else {
+    chart = new Chart(document.getElementById('breakChart'), {
+      type: 'line',
+      data: { labels, datasets: [
+        { label: 'Without Solar', data: noBill, borderColor: '#E24B4A', backgroundColor: 'rgba(226,75,74,0.06)', borderWidth: 2.5, fill: true, pointRadius: 2, tension: 0.3 },
+        { label: 'With Solar', data: withSolar, borderColor: '#2563EB', backgroundColor: 'rgba(37,99,235,0.06)', borderWidth: 2.5, fill: true, borderDash: [6,3], pointRadius: 2, tension: 0.3 }
+      ]},
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: tooltipCb } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#9CA3AF', maxTicksLimit: 8 } },
+          y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 }, color: '#9CA3AF', callback: tickCb } }
+        }
+      }
+    });
+  }
+}
+
+document.querySelectorAll('.currency-pill').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.currency-pill').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    sym = this.dataset.symbol;
+    const slider = document.getElementById('bill-slider');
+    slider.min = this.dataset.min;
+    slider.max = this.dataset.max;
+    slider.step = this.dataset.step;
+    slider.value = this.dataset.default;
+    document.getElementById('system-cost').value = this.dataset.system;
+    document.getElementById('cost-label').textContent = 'System Cost (' + sym + ')';
+    const hints = document.getElementById('slider-hints').children;
+    hints[0].textContent = this.dataset.low;
+    hints[1].textContent = this.dataset.mid;
+    hints[2].textContent = this.dataset.high;
+    calcAll();
+  });
+});
+
+document.getElementById('bill-slider').addEventListener('input', calcAll);
+document.getElementById('system-cost').addEventListener('input', calcAll);
+document.getElementById('savings-pct').addEventListener('input', calcAll);
+document.getElementById('annual-increase').addEventListener('input', calcAll);
+
+calcAll();
+</script>
+</body>
+</html>
